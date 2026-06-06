@@ -5,6 +5,8 @@
  * v 1.1.3 (2024_10_02)
  */
 export interface ConnectOptions {
+    /** socket.io-compatible path (e.g. `/web/socket.io`) */
+    path?: string;
     /** Connection name, so the backend knows who wants to connect. Optional */
     name?: string;
     /** Timeout for answer for ping (pong) */

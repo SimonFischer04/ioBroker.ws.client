@@ -5,7 +5,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * ioBroker WebSockets
  * Copyright 2020-2026, bluefox <dogafox@gmail.com>
  * Released under the MIT License.
- * v 3.1.0 (2026_04_13)
+ * v 3.1.0 (2026_06_06)
  */
 if (typeof globalThis.process !== "undefined") {
   globalThis.location ||= {
@@ -129,6 +129,19 @@ class SocketClient {
         delete query[""];
       }
       let u = `${this.url.replace(/^http/, "ws").split("?")[0]}?sid=${this.sessionID}`;
+      if (globalThis?.location?.port === "") {
+        console.debug(`reverse proxy setup detected: `, this.options);
+        let wsUrl = this.url.replace(/^http/i, "ws").split("?")[0];
+        if (this.options?.path) {
+          const path = this.options.path.replace(/\/socket\.io\/?$/, "");
+          if (path && !path.startsWith("/adapter/")) {
+            const parsed = new URL(wsUrl.replace(/^ws/i, "http"));
+            wsUrl = parsed.origin.replace(/^http/i, "ws");
+            wsUrl += path.startsWith("/") ? path : `/${path}`;
+          }
+        }
+        u = `${wsUrl}?sid=${this.sessionID}`;
+      }
       if (Object.keys(query).length) {
         u += `&${Object.keys(query).map((attr) => query[attr] === void 0 ? attr : `${attr}=${query[attr]}`).join("&")}`;
       }

@@ -2,7 +2,7 @@
  * ioBroker WebSockets
  * Copyright 2020-2026, bluefox <dogafox@gmail.com>
  * Released under the MIT License.
- * v 3.1.0 (2026_04_13)
+ * v 3.1.0 (2026_06_06)
  */
 
 if (typeof (globalThis as any).process !== 'undefined') {
@@ -18,6 +18,8 @@ if (typeof (globalThis as any).process !== 'undefined') {
 }
 
 interface ConnectOptions {
+    /** socket.io-compatible path (e.g. `/web/socket.io`) */
+    path?: string;
     /** Connection name, so the backend knows who wants to connect. Optional */
     name?: string;
     /** Timeout for answer for ping (pong) */
@@ -180,6 +182,32 @@ class SocketClient {
             }
 
             let u = `${this.url.replace(/^http/, 'ws').split('?')[0]}?sid=${this.sessionID}`;
+
+            // Safety check: (no issues found so far, but just to be safe)
+            // for now only activate when running behind proxy as there is no usual admin 8081 / web 8082 (or any other) port
+            // -> this should currently not have any effect for 99% of users
+            // TODO: when proven to not cause other issues, this check can be removed
+            if (globalThis?.location?.port === '') {
+                console.debug(`reverse proxy setup detected: `, this.options);
+                // Also respect path option when emulating socket.io (strip /socket.io suffix).
+                // Required e.g. when web runs behind a reverse proxy at /web/.
+                // Admin adapter tabs pass /adapter/<name>/socket.io — that is socket.io routing,
+                // but the native WS server on admin always listens at the origin root.
+                let wsUrl = this.url.replace(/^http/i, 'ws').split('?')[0];
+                if (this.options?.path) {
+                    const path = this.options.path.replace(/\/socket\.io\/?$/, '');
+                    // TODO: improve handling when admin is also proxies / on non root-path (currently not supported by admin anyway)
+                    if (path && !path.startsWith('/adapter/')) {
+                        // parse as URL and only take origin to avoid duplicating path
+                        // adapter-react-v5 (used by vis f.e.) has a workaround to also include path in url -> avoid adding path twice (https://github.com/ioBroker/adapter-react-v5/blob/c0cd0a6869a9a9343aa720e81cc2e4e67ae21b7d/src/LegacyConnection.tsx#L451)
+                        const parsed = new URL(wsUrl.replace(/^ws/i, 'http'));
+                        wsUrl = parsed.origin.replace(/^http/i, 'ws');
+                        wsUrl += path.startsWith('/') ? path : `/${path}`;
+                    }
+                }
+
+                u = `${wsUrl}?sid=${this.sessionID}`;
+            }
 
             // Apply a query to new url
             if (Object.keys(query).length) {
